@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>小红书 Post Studio</title>
+<link rel="stylesheet" href="app/style.css">
+<style>
+  body { background: #f0f0f2; min-height: 100vh; }
+  .top {
+    max-width: 1180px; margin: 0 auto; padding: 40px 32px 16px;
+    display: flex; align-items: flex-end; justify-content: space-between; gap: 20px;
+  }
+  .top h1 { font-size: 28px; font-weight: 800; letter-spacing: -.01em; }
+  .top .sub { color: var(--sub); font-size: 14px; margin-top: 6px; }
+  .new-btn {
+    background: var(--red); color: #fff; border: none; cursor: pointer;
+    font-size: 15px; font-weight: 700; padding: 12px 22px; border-radius: 999px;
+    box-shadow: 0 6px 18px rgba(255,36,66,.35);
+    display: inline-flex; align-items: center; gap: 8px;
+  }
+  .grid {
+    max-width: 1180px; margin: 0 auto; padding: 24px 32px 80px;
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 28px;
+  }
+  .card {
+    background: #fff; border-radius: 18px; overflow: hidden;
+    box-shadow: 0 2px 14px rgba(0,0,0,.07); cursor: pointer;
+    transition: transform .15s, box-shadow .15s;
+    display: flex; flex-direction: column;
+  }
+  .card:hover { transform: translateY(-4px); box-shadow: 0 12px 32px rgba(0,0,0,.13); }
+  .preview {
+    height: 380px; background: #1c1c1e; position: relative; overflow: hidden;
+    display: flex; justify-content: center;
+  }
+  .preview .scaler { transform-origin: top center; }
+  .card-foot { padding: 12px 14px 14px; }
+  .card-foot .ct { font-size: 14px; font-weight: 600; line-height: 1.4; margin-bottom: 4px;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .card-foot .ca { font-size: 12px; color: var(--sub); display: flex; align-items: center; gap: 6px; }
+  .actions { display: flex; gap: 8px; margin-top: 10px; }
+  .actions button {
+    flex: 1; font-size: 12.5px; padding: 7px 0; border-radius: 8px; cursor: pointer;
+    border: 1px solid var(--line); background: #fafafa; color: var(--ink); font-weight: 600;
+  }
+  .actions button.del { color: var(--red); border-color: #ffd9df; background: #fff5f6; }
+  .empty { text-align: center; color: var(--sub); padding: 80px 0; grid-column: 1/-1; }
+</style>
+</head>
+<body>
+  <div class="top">
+    <div>
+      <h1>小红书 Post Studio</h1>
+      <div class="sub">你的种草帖草稿库 · 点击卡片查看，或编辑内容</div>
+    </div>
+    <button class="new-btn" id="newBtn">＋ 新建 Post</button>
+  </div>
+  <div class="grid" id="grid"></div>
+
+  <script src="app/seed-images.js"></script>
+  <script src="app/store.js"></script>
+  <script src="app/render.js"></script>
+  <script>
+    const grid = document.getElementById('grid');
+    const CARD_W = 230, PHONE_W = 390;
+    const scale = (CARD_W - 0) / PHONE_W; // fill card width
+
+    function plainTitle(t){ return (t||'').replace(/\*\*([^*]+)\*\*/g,'$1').replace(/__([^_]+)__/g,'$1').replace(/\n/g,' '); }
+
+    function build() {
+      const posts = loadPosts();
+      grid.innerHTML = '';
+      if (!posts.length) {
+        grid.innerHTML = '<div class="empty">还没有帖子，点右上角「新建 Post」开始 ✨</div>';
+        return;
+      }
+      posts.forEach(post => {
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.innerHTML = `
+          <div class="preview">
+            <div class="scaler"><div class="phone"></div></div>
+          </div>
+          <div class="card-foot">
+            <div class="ct">${plainTitle(post.title)}</div>
+            <div class="ca">@${post.account}</div>
+            <div class="actions">
+              <button class="open">查看</button>
+              <button class="edit">编辑</button>
+              <button class="del">删除</button>
+            </div>
+          </div>`;
+        const phone = card.querySelector('.phone');
+        renderPost(post, phone);
+        const scaler = card.querySelector('.scaler');
+        scaler.style.transform = 'scale(' + scale + ')';
+        // freeze preview (no scroll/interaction)
+        card.querySelector('.preview').style.pointerEvents = 'none';
+
+        const go = () => location.href = 'post.html?id=' + encodeURIComponent(post.id);
+        card.querySelector('.preview').parentElement.querySelector('.preview');
+        card.querySelector('.open').onclick = (e) => { e.stopPropagation(); go(); };
+        card.querySelector('.edit').onclick = (e) => { e.stopPropagation(); location.href = 'post.html?id=' + encodeURIComponent(post.id) + '&edit=1'; };
+        card.querySelector('.del').onclick = (e) => {
+          e.stopPropagation();
+          if (confirm('删除这篇帖子？')) { deletePost(post.id); build(); }
+        };
+        card.onclick = go;
+        grid.appendChild(card);
+      });
+    }
+
+    document.getElementById('newBtn').onclick = () => {
+      const p = blankPost();
+      upsertPost(p);
+      location.href = 'post.html?id=' + encodeURIComponent(p.id) + '&edit=1';
+    };
+
+    build();
+  </script>
+</body>
+</html>
